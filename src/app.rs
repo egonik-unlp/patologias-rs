@@ -1,14 +1,17 @@
 use crate::entities::component::Entities;
 use crate::frontend::icons::{
-    BrandMark, IconFilePlus, IconFiles, IconHouse, IconSpecimenJar, IconUserPlus,
+    BrandMark, IconFilePlus, IconFilePlusProps, IconFiles, IconHouse, IconSpecimenJar, IconUserPlus,
 };
+
 use crate::frontend::notfound::NotFound;
 use crate::reports::component::{CreateReport, Report, Reports, UpdateReport};
 use crate::reports::server::{DeleteStudy, UpdateStudy};
 use crate::users::component::{CreateUser, CurrentUser, HandleLogin, LoginUser, UserList};
-use crate::users::server::{LoginUser, LogoutUser};
+use crate::users::dto::RoleDto;
+use crate::users::server::{get_current_user, GetCurrentUser, LoginUser, LogoutUser};
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
+use leptos_router::components::A;
 use leptos_router::path;
 use leptos_router::{
     components::{Route, Router, Routes},
@@ -37,6 +40,56 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
     }
 }
 
+macro_rules! link {
+    ($path:literal, $icon:ident, $text:literal, $role:expr $(,)?) => {
+        pastey::paste! {
+        HomePageLinkParams::new(
+           $path,
+        $icon(crate::frontend::icons::[< $icon Props>] {
+            class: "size-5".to_string(),
+        } ).into_any(),
+        $text,
+        $role
+        )
+        }
+    };
+}
+
+struct HomePageLinkParams<T: IntoView> {
+    pub href: &'static str,
+    pub icon: T,
+    pub text: &'static str,
+    pub role_required: RoleDto,
+}
+
+impl<T: IntoView> HomePageLinkParams<T> {
+    fn new(href: &'static str, icon: T, text: &'static str, role_required: RoleDto) -> Self {
+        Self {
+            href,
+            icon,
+            text,
+            role_required,
+        }
+    }
+}
+
+#[component]
+fn HomePageLink<T: IntoView>(params: HomePageLinkParams<T>) -> impl IntoView {
+    let HomePageLinkParams {
+        href,
+        icon,
+        text,
+        #[allow(unused_variables)]
+        role_required,
+    } = params;
+    view! {
+        <a href=href class="flex items-center gap-2">
+            {icon}
+            {text}
+        </a>
+    }
+}
+
 #[component]
 pub fn App() -> impl IntoView {
     // Provides context that manages stylesheets, titles, meta tags, etc.
@@ -52,6 +105,10 @@ pub fn App() -> impl IntoView {
     provide_context(logout);
     provide_context(delete_action);
     provide_context(update_action);
+    let user_resource = Resource::new(
+        move || (action.version().get(), logout.version().get()),
+        |_| get_current_user(),
+    );
     view! {
         // injects a stylesheet into the document <head>
         // id=leptos means cargo-leptos will hot-reload this stylesheet
@@ -65,30 +122,25 @@ pub fn App() -> impl IntoView {
                     <BrandMark class="size-8" />
                     "Patologías"
                 </div>
-                <a href="/" class="flex items-center gap-2">
-                    <IconHouse class="size-5" />
-                    "Home"
-                </a>
-                <a href="/create_report" class="flex items-center gap-2">
-                    <IconFilePlus class="size-5" />
-                    "New Report"
-                </a>
-                <a href="/reports" class="flex items-center gap-2">
-                    <IconFiles class="size-5" />
-                    "Reports"
-                </a>
-                <a href="/entities" class="flex items-center gap-2">
-                    <IconSpecimenJar class="size-5" />
-                    "Entities"
-                </a>
-                <a href="/create_user" class="flex items-center gap-2">
-                    <IconUserPlus class="size-5" />
-                    "Create User"
-                </a>
-                <a href="/users" class="flex items-center gap-2">
-                    <IconFiles class="size-5" />
-                    "Users"
-                </a>
+                <Suspense fallback=|| ()>
+                    {move || Suspend::new(async move {
+                        match user_resource.await {
+                            Ok(Some(user)) => {
+                                get_buttons()
+                                    .into_iter()
+                                    .filter(|button| {
+                                        user.role == RoleDto::Admin
+                                            || button.role_required.eq(&user.role)
+                                    })
+                                    .map(|params| view! { <HomePageLink params /> })
+                                    .collect_view()
+                                    .into_any()
+                            }
+                            _ => view! {}.into_any(),
+                        }
+                    })}
+                </Suspense>
+
                 <div class="flex-1"></div>
                 <div class="py-4 border-t border-slate-200">
 
@@ -124,6 +176,23 @@ fn HomePage() -> impl IntoView {
 
     view! {
         <h1>"Welcome to Leptos!"</h1>
+
         <button on:click=on_click>"Click Me: " {count}</button>
     }
+}
+
+fn get_buttons() -> Vec<HomePageLinkParams<AnyView>> {
+    vec![
+        link!("/", IconHouse, "Home", RoleDto::Operator),
+        link!(
+            "/create_report",
+            IconFilePlus,
+            "New Report",
+            RoleDto::Operator
+        ),
+        link!("/reports", IconFiles, "Reports", RoleDto::Operator),
+        link!("/entities", IconSpecimenJar, "Entities", RoleDto::Operator),
+        link!("/create_user", IconUserPlus, "Create User", RoleDto::Admin),
+        link!("/users", IconFiles, "Users", RoleDto::Admin),
+    ]
 }

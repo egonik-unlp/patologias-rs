@@ -5,11 +5,13 @@ use crate::{
         pager::Pager,
     },
     reports::{
-        dto::{FullStudyDto, PaginatedResponseDto, StudyDto, StudyTypeDto},
+        component::search::QuickSearch,
+        dto::{FullStudyDto, PaginatedResponseDto, SearchParams, StudyDto, StudyTypeDto},
         server::{read_report_page, DeleteStudy},
         LIMIT,
     },
 };
+use anyhow::Error as AnyError;
 use chrono::NaiveDateTime;
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
@@ -31,6 +33,7 @@ pub fn Reports() -> impl IntoView {
         move || (page(), delete_action.version().get()),
         |(page, _)| read_report_page(page),
     );
+    let params = Memo::new(move |_| SearchParams::from_query(&params.read()));
     view! {
         <div class="flex flex-col items-center gap-4">
             <h1 class="font-semibold text-3xl text-slate-700 mx-auto">Citologia Reports Table</h1>
@@ -43,6 +46,7 @@ pub fn Reports() -> impl IntoView {
                         .map(|rec| match rec {
                             Ok(reports) => {
                                 view! {
+                                    <QuickSearch current=Signal::derive(move || params.get().q) />
                                     <ReportTable reports=reports.reports />
                                     <Pager
                                         current=page()
@@ -86,7 +90,7 @@ fn ReportTable(reports: Vec<StudyDto>) -> impl IntoView {
                             let local_node = report.clone();
                             let table_node: ReportRowFields = report.into();
                             // TODO: Esto está horrible, ver si se puede resolver mas elegantemente
-                            //
+                            // 
                             view! {
                                 <tr>
                                     <td>
@@ -217,5 +221,51 @@ fn ReportButtons(report_id: i32, just_selected: RwSignal<i32>) -> impl IntoView 
                 </button>
             </div>
         </Show>
+    }
+}
+
+//  TODO: Strengthen error handling, right now it does not really work
+#[component]
+pub fn Last25() -> impl IntoView {
+    let reports: OnceResource<Result<PaginatedResponseDto, _>> =
+        OnceResource::new(read_report_page(1));
+    view! {
+        <div>
+            {move || {
+                view! {
+                    <ErrorBoundary fallback=|errors| {
+                        view! {
+                            <div class="error">
+                                <p>"Not a number! Errors: "</p>
+                                <ul>
+                                    {move || {
+                                        errors
+                                            .get()
+                                            .into_iter()
+                                            .map(|(_, e)| view! { <li>{e.to_string()}</li> })
+                                            .collect::<Vec<_>>()
+                                    }}
+                                </ul>
+                            </div>
+                        }
+                    }>
+                        <Suspense fallback=|| {
+                            view! { <p>"Loading..."</p> }
+                        }>
+                            {move || Suspend::new(async move {
+                                reports
+                                    .await
+                                    .map(|response| {
+                                        let reports = response.reports;
+
+                                        view! { <ReportTable reports /> }
+                                    })
+                            })}
+
+                        </Suspense>
+                    </ErrorBoundary>
+                }
+            }}
+        </div>
     }
 }

@@ -3,11 +3,12 @@
 mod detail;
 mod form;
 mod list;
+mod search;
 mod sections;
 
 pub use detail::Report;
 pub use form::{CreateReport, UpdateReport};
-pub use list::Reports;
+pub use list::{Last25, Reports};
 
 use crate::{
     frontend::icons::{IconCitologia, IconHistopatologia},

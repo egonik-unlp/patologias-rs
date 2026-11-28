@@ -139,7 +139,6 @@ pub fn UserList() -> impl IntoView {
                 </table>
             </Suspense>
         </ErrorBoundary>
-        <div class="flex flex-col gap-2 px-4 py-2">
-        </div>
+        <div class="flex flex-col gap-2 px-4 py-2"></div>
     }
 }

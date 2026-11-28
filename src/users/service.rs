@@ -114,6 +114,23 @@ impl UserService {
             .await
             .map(|res| res.into_iter().map(UserDto::from).collect())
     }
+    // #[server]
+    // pub async fn get_current_user() -> Result<Option<UserDto>, ServerFnError> {
+    //     use crate::entrypoint::application_state::AppState;
+    //     use axum_extra::extract::cookie::CookieJar;
+    //     use leptos_axum::extract;
+    //
+    //     let ctx =
+    //         use_context::<AppState>().ok_or_else(|| ServerFnError::new("Failed to get AppState"))?;
+    //     let jar: CookieJar = extract().await?;
+    //     let Some(cookie) = jar.get("session_token") else {
+    //         return Ok(None);
+    //     };
+    //     ctx.users_service
+    //         .get_user_from_session(cookie.value())
+    //         .await
+    //         .map_err(ServerFnError::new)
+    // }
 }
 
 fn generate_session_token() -> Result<String, getrandom::Error> {

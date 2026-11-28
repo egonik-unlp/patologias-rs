@@ -1,6 +1,14 @@
-use diesel::{ExpressionMethods, QueryDsl, RunQueryDsl};
-
+use crate::core::database::schema::materials;
+use crate::core::search::search::unaccent;
+use crate::core::search::search::{contains, escape_like, starts_with};
+use anyhow::Context;
+use diesel::pg::Pg;
+use diesel::{
+    BoolExpressionMethods, ExpressionMethods, PgTextExpressionMethods, QueryDsl, RunQueryDsl,
+    TextExpressionMethods,
+};
 //TODO: This eventually goes.
+use crate::reports::dto::SearchParams;
 use crate::reports::LIMIT;
 use crate::{
     core::database::{
@@ -101,4 +109,83 @@ impl StudyRepository {
         })
         .await
     }
+
+    pub async fn search_page(
+        &self,
+        offset: i64,
+        params: SearchParams,
+    ) -> anyhow::Result<(Vec<Study>, i64)> {
+        let count_query = build_filter_query(&params).count();
+        let values_query = build_filter_query(&params)
+            .order_by(studies::created_at.desc())
+            .offset(offset)
+            .limit(LIMIT);
+        interact(&self.pool, |conn| {
+            let count: Result<i64, _> = count_query.get_result(conn);
+            let values: Result<Vec<Study>, _> = values_query.get_results(conn);
+            count
+                .and_then(|c| values.map(|v| (v, c)))
+                .context("Searching Database")
+        })
+        .await
+    }
+}
+
+fn build_filter_query(params: &SearchParams) -> studies::BoxedQuery<'static, Pg> {
+    let mut query = studies::table.into_boxed();
+    if let Some(value) = &params.q {
+        query = query.filter(
+            studies::protocolo
+                .like(starts_with(value))
+                .or(unaccent(studies::paciente).ilike(unaccent(contains(value)))),
+        )
+    }
+    if let Some(protocolo) = &params.protocolo {
+        query = query.filter(studies::protocolo.like(starts_with(protocolo.as_str())));
+    }
+
+    if let Some(paciente) = &params.paciente {
+        query = query.filter(unaccent(studies::paciente).ilike(unaccent(contains(paciente))))
+    }
+
+    if let Some(date_from) = &params.desde {
+        query = query.filter(studies::created_at.ge(date_from.and_hms_opt(0, 0, 0).unwrap()));
+    }
+
+    if let Some(date_to) = &params.hasta {
+        query = query.filter(studies::created_at.le(date_to.and_hms_opt(23, 59, 59).unwrap()));
+    }
+    if let Some(texto) = &params.texto {
+        let pattern = contains(texto);
+        let cito_ids = citologias::table.select(citologias::id).filter(
+            unaccent(citologias::compatible_con)
+                .like(pattern.clone())
+                .or(citologias::diag_citologias.like(unaccent(pattern.clone()))),
+        );
+        let histo_ids = histopatologias::table.select(histopatologias::id).filter(
+            unaccent(histopatologias::descripcion_macroscopica)
+                .like(unaccent(pattern.clone()))
+                .or(histopatologias::diagnostico_histopatologico.like(unaccent(pattern.clone()))),
+        );
+        query = query.filter(
+            studies::id
+                .eq_any(cito_ids)
+                .or(studies::id.eq_any(histo_ids)),
+        )
+    }
+
+    if let Some(tipo) = &params.tipo {
+        let tipo: StudyType = tipo.clone().into();
+        query = query.filter(studies::tipo.eq(tipo))
+    }
+
+    if let Some(material) = &params.material {
+        query = query.filter(studies::material_id.eq(material.clone()))
+    }
+
+    if let Some(doctor) = &params.doctor {
+        query = query.filter(studies::material_id.eq(doctor.clone()))
+    }
+
+    query
 }

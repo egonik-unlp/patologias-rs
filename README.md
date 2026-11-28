@@ -5,7 +5,13 @@ Pathology report manager (cytology and histopathology studies). Built with
 
 ## Requirements
 
-- [rustup](https://rustup.rs). The nightly toolchain is picked up automatically from `rust-toolchain.toml`.
+- Rust, installed with [rustup](https://rustup.rs) (same command on Linux and macOS):
+
+  ```bash
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+  ```
+
+  The nightly toolchain is picked up automatically from `rust-toolchain.toml`.
 - PostgreSQL (any recent version) and its client library, `libpq`.
 
 ### Linux (Debian/Ubuntu)
@@ -30,7 +36,7 @@ If you'd rather not install Postgres natively (you still need `libpq` from above
 
 ```bash
 docker run -d --name patologias-db -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres postgres:16
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=patologias postgres:16
 ```
 
 ### Rust tools (both OSes)
@@ -38,7 +44,6 @@ docker run -d --name patologias-db -p 5432:5432 \
 ```bash
 rustup target add wasm32-unknown-unknown --toolchain nightly
 cargo install cargo-leptos --locked
-cargo install diesel_cli --no-default-features --features postgres
 ```
 
 ## Setup
@@ -50,16 +55,13 @@ cargo install diesel_cli --no-default-features --features postgres
    PAGE_LENGTH=20
    ```
 
-2. Create the database and run the migrations:
+   With a native Postgres install, change the user and password to match yours.
+
+2. Create the database (skip this with Docker, which already created it):
 
    ```bash
-   diesel setup
-   ```
-
-3. Create the first admin user (the password is read from stdin):
-
-   ```bash
-   cargo run --features ssr --bin create-admin -- <username> "<full name>"
+   createdb patologias                # macOS (Homebrew)
+   sudo -u postgres createdb patologias   # Linux
    ```
 
 ## Run
@@ -68,7 +70,15 @@ cargo install diesel_cli --no-default-features --features postgres
 cargo leptos watch
 ```
 
-Open <http://127.0.0.1:3000/login>. The page reloads automatically when you edit the code.
+The app runs the database migrations on startup. Open <http://127.0.0.1:3000/login>.
+The page reloads automatically when you edit the code.
+
+The first time, create an admin user (after the app has started once, so the tables
+exist). The password is read from stdin:
+
+```bash
+cargo run --features ssr --bin create-admin -- <username> "<full name>"
+```
 
 ## Optional
 

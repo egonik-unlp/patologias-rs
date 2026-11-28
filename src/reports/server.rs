@@ -1,7 +1,8 @@
 use crate::{
     frontend::suggestions::Suggestions,
     reports::dto::{
-        FullStudyDto, NewFullStudyDto, PaginatedResponseDto, ReportFieldsDto, StudyDto,
+        FullStudyDto, NewFullStudyDto, PaginatedResponseDto, ReportFieldsDto, SearchParams,
+        StudyDto,
     },
 };
 use leptos::prelude::*;
@@ -108,6 +109,19 @@ pub async fn read_report_page(page: i64) -> Result<PaginatedResponseDto, ServerF
     let ctx = expect_context::<AppState>();
     ctx.reports_service
         .read_studies_paginated(page)
+        .await
+        .map_err(ServerFnError::new)
+}
+
+#[server]
+pub async fn search_page(
+    params: SearchParams,
+    page: i64,
+) -> Result<PaginatedResponseDto, ServerFnError> {
+    use crate::entrypoint::application_state::AppState;
+    let ctx = expect_context::<AppState>();
+    ctx.reports_service
+        .search_page(page, params)
         .await
         .map_err(ServerFnError::new)
 }

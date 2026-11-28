@@ -18,7 +18,7 @@ pub struct UserDto {
     pub active: bool,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub enum RoleDto {
     Operator,
     Admin,

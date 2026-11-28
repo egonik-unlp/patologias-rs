@@ -31,6 +31,16 @@ impl From<StudyType> for StudyTypeDto {
         }
     }
 }
+
+// impl From<StudyTypeDto> for StudyType {
+//     fn from(value: StudyTypeDto) -> Self {
+//         match value {
+//             StudyTypeDto::Histopatologia => StudyType::Histopatologia,
+//             StudyTypeDto::Citologia => StudyType::Citologia,
+//         }
+//     }
+// }
+
 #[derive(Debug, Serialize, Deserialize, Queryable, Selectable, Identifiable)]
 #[diesel(table_name= crate::core::database::schema::citologias)]
 #[diesel(check_for_backend(diesel::pg::Pg))]

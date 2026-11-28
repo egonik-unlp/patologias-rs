@@ -24,7 +24,6 @@ pub fn Report() -> impl IntoView {
         id().map(|id| {
             view! {
                 <Await future=read_report(id) let:data>
-                    // TODO: swap the error text for the NotFound page once it exists.
                     {match data.clone() {
                         Ok(report) => view! { <ReportView report /> }.into_any(),
                         Err(_) => view! { <NotFound /> }.into_any(),

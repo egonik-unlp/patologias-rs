@@ -1,6 +1,5 @@
 use leptos::prelude::*;
 
-/// `< current/total_pages >` links. `base_url` is the page path, e.g. `/reports`.
 #[component]
 pub fn Pager(current: i64, total_pages: i64, base_url: &'static str) -> impl IntoView {
     let next_url = format!("{base_url}?page={}", current + 1);

@@ -2,7 +2,7 @@ use std::ops::Mul;
 
 use crate::core::database::repository::AsyncLayerWithHierarchy;
 use crate::reports::dto::{
-    FullStudyDto, NewFullStudyDto, PaginatedResponseDto, ReportFieldsDto, StudyDto,
+    FullStudyDto, NewFullStudyDto, PaginatedResponseDto, ReportFieldsDto, SearchParams, StudyDto,
 };
 use crate::reports::model::Study;
 use crate::reports::repository::{StudyDetail, StudyRepository};
@@ -58,6 +58,18 @@ impl ReportsService {
         let offset = (page - 1).mul(LIMIT);
         self.repo
             .get_shallow_paginated(offset)
+            .await
+            .map(|(page, total)| PaginatedResponseDto::new(page, offset, total))
+    }
+
+    pub async fn search_page(
+        &self,
+        page: i64,
+        query: SearchParams,
+    ) -> anyhow::Result<PaginatedResponseDto> {
+        let offset = (page - 1).mul(LIMIT);
+        self.repo
+            .search_page(offset, query)
             .await
             .map(|(page, total)| PaginatedResponseDto::new(page, offset, total))
     }
