@@ -23,8 +23,6 @@ pub async fn read_all() -> Result<Vec<FullStudyDto>, ServerFnError> {
 
 #[server]
 pub async fn read_report(id: i32) -> Result<FullStudyDto, ServerFnError> {
-    use crate::users::guard::require_admin;
-    require_admin().await?;
     use crate::entrypoint::application_state::AppState;
 
     let ctx = use_context::<AppState>().unwrap();

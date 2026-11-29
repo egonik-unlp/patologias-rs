@@ -1,5 +1,6 @@
 //! Session UI: login form, logout button, current-user badge.
 use crate::frontend::icons::IconLogOut;
+use crate::frontend::topbar::TopBar;
 use crate::reports::component::Last25;
 use crate::users::{
     dto::UserDto,
@@ -71,9 +72,13 @@ pub fn HandleLogin() -> impl IntoView {
                 None => view! { <LoginUser /> }.into_any(),
                 Some(user) => {
                     view! {
+            <div class="flex flex-col">
                         <p>{user.username}</p>
+                         <TopBar/>
                         <Last25 />
                         <LogoutUser />
+
+            </div>
                     }
                         .into_any()
                 }

@@ -9,6 +9,7 @@ mod sections;
 pub use detail::Report;
 pub use form::{CreateReport, UpdateReport};
 pub use list::{Last25, Reports};
+pub use search::QuickSearch;
 
 use crate::{
     frontend::icons::{IconCitologia, IconHistopatologia},
