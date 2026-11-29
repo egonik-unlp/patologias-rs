@@ -7,7 +7,7 @@ use crate::{
     reports::{
         component::search::QuickSearch,
         dto::{FullStudyDto, PaginatedResponseDto, SearchParams, StudyDto, StudyTypeDto},
-        server::{read_report_page, DeleteStudy},
+        server::{read_report_page, search_page, DeleteStudy},
         LIMIT,
     },
 };
@@ -29,11 +29,11 @@ pub fn Reports() -> impl IntoView {
             .and_then(|s| s.parse::<i64>().ok())
             .unwrap_or(1)
     };
-    let resource: Resource<Result<PaginatedResponseDto, _>> = Resource::new(
-        move || (page(), delete_action.version().get()),
-        |(page, _)| read_report_page(page),
-    );
     let params = Memo::new(move |_| SearchParams::from_query(&params.read()));
+    let resource: Resource<Result<PaginatedResponseDto, _>> = Resource::new(
+        move || (page(), delete_action.version().get(), params.get()),
+        |(page, _, params)| search_page(params, page),
+    );
     view! {
         <div class="flex flex-col items-center gap-4">
             <h1 class="font-semibold text-3xl text-slate-700 mx-auto">Citologia Reports Table</h1>
@@ -90,7 +90,7 @@ fn ReportTable(reports: Vec<StudyDto>) -> impl IntoView {
                             let local_node = report.clone();
                             let table_node: ReportRowFields = report.into();
                             // TODO: Esto está horrible, ver si se puede resolver mas elegantemente
-                            // 
+                            //
                             view! {
                                 <tr>
                                     <td>
@@ -227,45 +227,22 @@ fn ReportButtons(report_id: i32, just_selected: RwSignal<i32>) -> impl IntoView 
 //  TODO: Strengthen error handling, right now it does not really work
 #[component]
 pub fn Last25() -> impl IntoView {
-    let reports: OnceResource<Result<PaginatedResponseDto, _>> =
-        OnceResource::new(read_report_page(1));
+    let reports: Resource<Result<PaginatedResponseDto, _>> =
+        Resource::new(|| (), |_| read_report_page(1));
     view! {
         <div>
-            {move || {
-                view! {
-                    <ErrorBoundary fallback=|errors| {
-                        view! {
-                            <div class="error">
-                                <p>"Not a number! Errors: "</p>
-                                <ul>
-                                    {move || {
-                                        errors
-                                            .get()
-                                            .into_iter()
-                                            .map(|(_, e)| view! { <li>{e.to_string()}</li> })
-                                            .collect::<Vec<_>>()
-                                    }}
-                                </ul>
-                            </div>
+            <Suspense fallback=|| {
+                view! { <p>"Loading..."</p> }
+            }>
+                {move || Suspend::new(async move {
+                    match reports.await {
+                        Ok(response) => {
+                            view! { <ReportTable reports=response.reports /> }.into_any()
                         }
-                    }>
-                        <Suspense fallback=|| {
-                            view! { <p>"Loading..."</p> }
-                        }>
-                            {move || Suspend::new(async move {
-                                reports
-                                    .await
-                                    .map(|response| {
-                                        let reports = response.reports;
-
-                                        view! { <ReportTable reports /> }
-                                    })
-                            })}
-
-                        </Suspense>
-                    </ErrorBoundary>
-                }
-            }}
+                        Err(e) => view! { <p>{format!("Error: {e}")}</p> }.into_any(),
+                    }
+                })}
+            </Suspense>
         </div>
     }
 }

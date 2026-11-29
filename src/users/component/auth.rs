@@ -1,5 +1,6 @@
 //! Session UI: login form, logout button, current-user badge.
 use crate::frontend::icons::IconLogOut;
+use crate::frontend::sidebar::SideBar;
 use crate::frontend::topbar::TopBar;
 use crate::reports::component::Last25;
 use crate::users::{
@@ -64,26 +65,27 @@ pub fn LoginUser() -> impl IntoView {
     }
 }
 
-#[component]
-pub fn HandleLogin() -> impl IntoView {
-    view! {
-        <Await future=get_current_user() let:data>
-            {match data.clone().unwrap() {
-                None => view! { <LoginUser /> }.into_any(),
-                Some(user) => {
-                    view! {
-            <div class="flex flex-col">
-                        <p>{user.username}</p>
-                         <TopBar/>
-                        <Last25 />
-                        <LogoutUser />
+// pub fn HandleLogin() -> impl IntoView {
+//     view! {
+//         <Await future=get_current_user() let:data>
+//             {match data.clone().unwrap() {
+//                 None => view! { <LoginUser /> }.into_any(),
+//                 Some(user) => {
+//                     view! {
+//                     }
+//
+//                         .into_any()
+//                 }
+//             }}
+//         </Await>
+//     }
+// }
 
-            </div>
-                    }
-                        .into_any()
-                }
-            }}
-        </Await>
+#[component]
+fn HandleLogin2() -> impl IntoView {
+    view! {
+        <div>
+        </div>
     }
 }
 
@@ -121,34 +123,24 @@ pub fn LogoutUser() -> impl IntoView {
 
 #[component]
 pub fn CurrentUser() -> impl IntoView {
-    let login: ServerAction<LoginUser> = expect_context();
-    let logout: ServerAction<LogoutUser> = expect_context();
-    let resource: Resource<Result<Option<UserDto>, _>> = Resource::new(
-        move || (login.version().get(), logout.version().get()),
-        |_| get_current_user(),
-    );
+    let resource: Resource<Result<Option<UserDto>, ServerFnError>> = expect_context();
     view! {
-        <Suspense fallback=|| {
-            view! { <p>"…"</p> }
-        }>
-            {move || Suspend::new(async move {
-                match resource.await {
-                    Ok(Some(user)) => {
-                        view! {
-                            <div class="flex items-center justify-between">
-                                <div class="flex flex-col">
-                                    <p class="font-semibold text-sm">{user.username}</p>
-                                    <p class="text-xs">{user.full_name}</p>
-                                </div>
-                                <LogoutUser />
-                            </div>
-                        }
-                            .into_any()
-                    }
-                    Ok(None) => view! { <p>"Not logged in"</p> }.into_any(),
-                    Err(e) => view! { <p>{format!("Error: {e}")}</p> }.into_any(),
+        {move || match resource.get() {
+            Some(Ok(Some(user))) => {
+                view! {
+                    <div class="flex items-center justify-between">
+                        <div class="flex flex-col">
+                            <p class="font-semibold text-sm">{user.username}</p>
+                            <p class="text-xs">{user.full_name}</p>
+                        </div>
+                        <LogoutUser />
+                    </div>
                 }
-            })}
-        </Suspense>
+                    .into_any()
+            }
+            Some(Ok(None)) => view! { <p>"Not logged in"</p> }.into_any(),
+            Some(Err(e)) => view! { <p>{format!("Error: {e}")}</p> }.into_any(),
+            None => view! { <p>"…"</p> }.into_any(),
+        }}
     }
 }

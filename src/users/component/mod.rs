@@ -4,4 +4,4 @@ mod admin;
 mod auth;
 
 pub use admin::{CreateUser, UserList};
-pub use auth::{CurrentUser, HandleLogin, LoginUser, LogoutUser};
+pub use auth::{CurrentUser, LoginUser, LogoutUser};
