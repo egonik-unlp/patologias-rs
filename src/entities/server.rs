@@ -13,6 +13,7 @@ pub async fn get_suggestions_for_doctors(
 ) -> Result<Vec<String>, ServerFnError> {
     use crate::entrypoint::application_state::AppState;
     let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("cant get appstate"))?;
+    crate::users::guard::require_user().await?;
     ctx.entities_service
         .get_suggestions_doctors(field)
         .await
@@ -24,6 +25,7 @@ pub async fn get_suggestions_for_materials(
 ) -> Result<Vec<String>, ServerFnError> {
     use crate::entrypoint::application_state::AppState;
     let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("cant get appstate"))?;
+    crate::users::guard::require_user().await?;
     ctx.entities_service
         .get_suggestions_materials(field)
         .await
@@ -34,6 +36,7 @@ pub async fn get_suggestions_for_materials(
 pub async fn get_all_doctors() -> Result<Vec<DoctorDto>, ServerFnError> {
     use crate::entrypoint::application_state::AppState;
     let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("cant get appstate"))?;
+    crate::users::guard::require_user().await?;
     ctx.entities_service
         .get_all_doctors()
         .await
@@ -44,6 +47,7 @@ pub async fn get_all_doctors() -> Result<Vec<DoctorDto>, ServerFnError> {
 pub async fn get_all_materials() -> Result<Vec<MaterialsDto>, ServerFnError> {
     use crate::entrypoint::application_state::AppState;
     let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("cant get appstate"))?;
+    crate::users::guard::require_user().await?;
     ctx.entities_service
         .get_all_materials()
         .await
@@ -53,7 +57,7 @@ pub async fn get_all_materials() -> Result<Vec<MaterialsDto>, ServerFnError> {
 impl Suggestions for MaterialFieldsDto {
     fn get_suggestions(
         &self,
-    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + 'static {
+    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + use<> {
         get_suggestions_for_materials(self.clone())
     }
 }
@@ -61,7 +65,7 @@ impl Suggestions for MaterialFieldsDto {
 impl Suggestions for DoctorFieldsDto {
     fn get_suggestions(
         &self,
-    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + 'static {
+    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + use<> {
         get_suggestions_for_doctors(self.clone())
     }
 }

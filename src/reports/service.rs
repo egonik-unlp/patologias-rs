@@ -1,23 +1,31 @@
-use std::ops::Mul;
-
 use crate::core::database::repository::AsyncLayerWithHierarchy;
 use crate::reports::dto::{
     FullStudyDto, NewFullStudyDto, PaginatedResponseDto, ReportFieldsDto, SearchParams, StudyDto,
 };
 use crate::reports::model::Study;
 use crate::reports::repository::{StudyDetail, StudyRepository};
-use crate::reports::LIMIT;
 
 #[derive(Debug, Clone)]
 pub struct ReportsService {
     repo: StudyRepository,
+    /// Reports per page (`PAGE_LENGTH` in .env).
+    page_length: i64,
 }
 
 // Donde tienen que desaparecer los dtos
 
 impl ReportsService {
-    pub fn new(repo: StudyRepository) -> Self {
-        Self { repo }
+    pub fn new(repo: StudyRepository, page_length: i64) -> Self {
+        Self {
+            repo,
+            page_length: page_length.max(1),
+        }
+    }
+
+    /// Pages start at 1; anything lower is treated as page 1. Saturating so a huge page
+    /// number gives an empty page instead of an overflow panic.
+    fn offset(&self, page: i64) -> i64 {
+        (page.max(1) - 1).saturating_mul(self.page_length)
     }
 
     pub async fn create_study(
@@ -55,11 +63,11 @@ impl ReportsService {
             .map(FullStudyDto::from)
     }
     pub async fn read_studies_paginated(&self, page: i64) -> anyhow::Result<PaginatedResponseDto> {
-        let offset = (page - 1).mul(LIMIT);
+        let offset = self.offset(page);
         self.repo
-            .get_shallow_paginated(offset)
+            .get_shallow_paginated(offset, self.page_length)
             .await
-            .map(|(page, total)| PaginatedResponseDto::new(page, offset, total))
+            .map(|(page, total)| PaginatedResponseDto::new(page, offset, self.page_length, total))
     }
 
     pub async fn search_page(
@@ -67,10 +75,10 @@ impl ReportsService {
         page: i64,
         query: SearchParams,
     ) -> anyhow::Result<PaginatedResponseDto> {
-        let offset = (page - 1).mul(LIMIT);
+        let offset = self.offset(page);
         self.repo
-            .search_page(offset, query)
+            .search_page(offset, self.page_length, query)
             .await
-            .map(|(page, total)| PaginatedResponseDto::new(page, offset, total))
+            .map(|(page, total)| PaginatedResponseDto::new(page, offset, self.page_length, total))
     }
 }

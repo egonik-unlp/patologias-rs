@@ -8,12 +8,11 @@ use crate::{
         component::search::QuickSearch,
         dto::{FullStudyDto, PaginatedResponseDto, SearchParams, StudyDto, StudyTypeDto},
         server::{read_report_page, search_page, DeleteStudy},
-        LIMIT,
     },
 };
 use anyhow::Error as AnyError;
 use chrono::NaiveDateTime;
-use leptos::prelude::*;
+use leptos::{logging::log, prelude::*};
 use leptos_router::hooks::use_query_map;
 
 use super::StudyTypeIcon;
@@ -28,11 +27,19 @@ pub fn Reports() -> impl IntoView {
             .get("page")
             .and_then(|s| s.parse::<i64>().ok())
             .unwrap_or(1)
+            .max(1) // ?page=0 or negative -> first page
     };
     let params = Memo::new(move |_| SearchParams::from_query(&params.read()));
+    log!("params:\n{:?}", params);
     let resource: Resource<Result<PaginatedResponseDto, _>> = Resource::new(
         move || (page(), delete_action.version().get(), params.get()),
-        |(page, _, params)| search_page(params, page),
+        |(page, _, params)| {
+            if params.is_empty() {
+                search_page(SearchParams::default(), page)
+            } else {
+                search_page(params, page)
+            }
+        },
     );
     view! {
         <div class="flex flex-col items-center gap-4">
@@ -41,17 +48,19 @@ pub fn Reports() -> impl IntoView {
                 view! { <div>"Loading..."</div> }
             }>
                 {move || {
+                    let signal = Signal::derive(move || params.get().q);
                     resource
                         .get()
                         .map(|rec| match rec {
                             Ok(reports) => {
                                 view! {
-                                    <QuickSearch current=Signal::derive(move || params.get().q) />
+                                    <QuickSearch current=signal />
                                     <ReportTable reports=reports.reports />
                                     <Pager
                                         current=page()
-                                        total_pages=reports.total.div_ceil(LIMIT)
+                                        total_pages=reports.total.div_ceil(reports.limit.max(1))
                                         base_url="/reports"
+                                        query=params.get().to_query()
                                     />
                                 }
                                     .into_any()
@@ -84,13 +93,11 @@ fn ReportTable(reports: Vec<StudyDto>) -> impl IntoView {
 
                     {reports
                         .into_iter()
-                        .rev()
-                        .take(20)
                         .map(|report: StudyDto| {
                             let local_node = report.clone();
                             let table_node: ReportRowFields = report.into();
                             // TODO: Esto está horrible, ver si se puede resolver mas elegantemente
-                            //
+                            // 
                             view! {
                                 <tr>
                                     <td>
@@ -190,11 +197,12 @@ fn ReportButtons(report_id: i32, just_selected: RwSignal<i32>) -> impl IntoView 
                             <span>"Delete"</span>
                             <IconTrash />
                         </button>
-                        <a href=format!("/reports/{report_id}/edit")>
-                            <button class=" flex gap-0.5 rounded-3xl  max-w-40 bg-hema-700 hover:bg-hema-800 active:bg-hema-900 active:scale-95 transition text-white  py-2 px-4  ">
-                                <span>"Edit"</span>
-                                <IconEdit />
-                            </button>
+                        <a
+                            href=format!("/reports/{report_id}/edit")
+                            class=" flex gap-0.5 rounded-3xl  max-w-40 bg-hema-700 hover:bg-hema-800 active:bg-hema-900 active:scale-95 transition text-white  py-2 px-4  "
+                        >
+                            <span>"Edit"</span>
+                            <IconEdit />
                         </a>
                         <button class=" flex gap-0.5 rounded-3xl  max-w-40 bg-hema-700 hover:bg-hema-800 active:bg-hema-900 active:scale-95 transition text-white  py-2 px-4   ">
                             <span>"Copy"</span>
@@ -227,8 +235,10 @@ fn ReportButtons(report_id: i32, just_selected: RwSignal<i32>) -> impl IntoView 
 //  TODO: Strengthen error handling, right now it does not really work
 #[component]
 pub fn Last25() -> impl IntoView {
+    let delete_action: ServerAction<DeleteStudy> = expect_context();
+    // Keyed on the delete version so a deleted report disappears from the table.
     let reports: Resource<Result<PaginatedResponseDto, _>> =
-        Resource::new(|| (), |_| read_report_page(1));
+        Resource::new(move || delete_action.version().get(), |_| read_report_page(1));
     view! {
         <div>
             <Suspense fallback=|| {

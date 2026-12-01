@@ -88,24 +88,25 @@ pub fn UserList() -> impl IntoView {
     #[allow(unused_variables)]
     let resource = OnceResource::new(get_all_users());
     view! {
-        <ErrorBoundary fallback=|errors| {
-            view! {
-                <div class="error">
-                    <p>"Not a number! Errors: "</p>
-                    <ul>
-                        {move || {
-                            errors
-                                .get()
-                                .into_iter()
-                                .map(|(_, e)| view! { <li>{e.to_string()}</li> })
-                                .collect::<Vec<_>>()
-                        }}
-                    </ul>
-                </div>
-            }
-        }>
-
-            <Suspense fallback=|| view! { <p>Loading...</p> }>
+        // Suspense outside ErrorBoundary: the reverse scrambles the streamed HTML (table ends up
+        // above the sidebar) and breaks hydration.
+        <Suspense fallback=|| view! { <p>Loading...</p> }>
+            <ErrorBoundary fallback=|errors| {
+                view! {
+                    <div class="error">
+                        <p>"Not a number! Errors: "</p>
+                        <ul>
+                            {move || {
+                                errors
+                                    .get()
+                                    .into_iter()
+                                    .map(|(_, e)| view! { <li>{e.to_string()}</li> })
+                                    .collect::<Vec<_>>()
+                            }}
+                        </ul>
+                    </div>
+                }
+            }>
                 <table>
                     <thead>
                         <tr>
@@ -137,8 +138,8 @@ pub fn UserList() -> impl IntoView {
                         })}
                     </tbody>
                 </table>
-            </Suspense>
-        </ErrorBoundary>
+            </ErrorBoundary>
+        </Suspense>
         <div class="flex flex-col gap-2 px-4 py-2"></div>
     }
 }

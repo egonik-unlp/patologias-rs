@@ -83,10 +83,7 @@ pub fn LoginUser() -> impl IntoView {
 
 #[component]
 fn HandleLogin2() -> impl IntoView {
-    view! {
-        <div>
-        </div>
-    }
+    view! { <div></div> }
 }
 
 #[component]
@@ -104,7 +101,7 @@ pub fn LogoutUser() -> impl IntoView {
                     "Logout"
                 </button>
             </ActionForm>
-            <p>
+            <div>
                 {move || match value.get() {
                     Some(Err(err)) => {
                         view! {
@@ -116,7 +113,7 @@ pub fn LogoutUser() -> impl IntoView {
                     }
                     _ => view! {}.into_any(),
                 }}
-            </p>
+            </div>
         </div>
     }
 }

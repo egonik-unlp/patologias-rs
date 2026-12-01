@@ -7,11 +7,12 @@ pub async fn create_user(user: NewUserDto, password: String) -> Result<UserDto, 
     use crate::users::dto::RoleDto;
     use crate::users::guard::require_user;
 
+    // Contexts before the first .await (see get_all_users).
+    let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("Getting ctx"))?;
     let logged_user = require_user().await?;
     if !matches!(logged_user.role, RoleDto::Admin) {
         return Err(ServerFnError::new("Solo un admin puede crear usuarios"));
     }
-    let ctx = use_context::<AppState>().ok_or_else(|| ServerFnError::new("Getting ctx"))?;
     ctx.users_service
         .create_user(user, password)
         .await
@@ -22,8 +23,10 @@ pub async fn create_user(user: NewUserDto, password: String) -> Result<UserDto, 
 pub async fn get_all_users() -> Result<Vec<UserDto>, ServerFnError> {
     use crate::entrypoint::application_state::AppState;
     use crate::users::guard::require_admin;
-    require_admin().await?;
+    // Read contexts before the first .await: if the component that called this during SSR
+    // is disposed while we wait, its owner's contexts are cleared and a later lookup panics.
     let ctx = expect_context::<AppState>();
+    require_admin().await?;
     ctx.users_service
         .get_all()
         .await
@@ -52,7 +55,7 @@ pub async fn login_user(user_name: String, password: String) -> Result<UserDto, 
     let cookie = Cookie::build(("session_token", session.token))
         .path("/")
         .http_only(true)
-        .secure(true)
+        .secure(ctx.config.cookie_secure)
         .same_site(SameSite::Lax)
         .max_age(time::Duration::seconds(max_age))
         .build();
@@ -74,25 +77,27 @@ pub async fn logout_user() -> Result<(), ServerFnError> {
     use leptos_axum::ResponseOptions;
     let ctx =
         use_context::<AppState>().ok_or_else(|| ServerFnError::new("Failed to get AppState"))?;
+    let response = expect_context::<ResponseOptions>();
     let jar: CookieJar = extract().await?;
     if let Some(session) = jar.get("session_token") {
-        ctx.users_service
-            .logout_user(session.value())
-            .await
-            .map_err(ServerFnError::new)?;
+        // Clear the cookie even if the session row could not be deleted.
+        if let Err(err) = ctx.users_service.logout_user(session.value()).await {
+            leptos::logging::log!("Logout: could not delete session: {err:#}");
+        }
     }
     let mut cookie = Cookie::build(("session_token", ""))
         .path("/")
         .http_only(true)
-        .secure(true)
+        .secure(ctx.config.cookie_secure)
         .same_site(SameSite::Lax)
         .build();
     cookie.make_removal(); // empty value, Max-Age=0, Expires in the past
 
     let header = HeaderValue::from_str(&cookie.to_string()).map_err(ServerFnError::new)?;
-    expect_context::<ResponseOptions>().append_header(SET_COOKIE, header);
+    response.append_header(SET_COOKIE, header);
 
-    leptos_axum::redirect("/login");
+    // The login form is shown at "/" (there is no /login route).
+    leptos_axum::redirect("/");
     Ok(())
 }
 

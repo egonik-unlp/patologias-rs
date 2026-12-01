@@ -32,7 +32,7 @@ impl AppState {
         let sessions_repository = SessionRepository::new(pool.clone());
         let users_service = UserService::new(users_repository, sessions_repository);
         let entities_service = EntitiesService::new(doctors_repository, material_repository);
-        let reports_service = ReportsService::new(studies_repository);
+        let reports_service = ReportsService::new(studies_repository, config.page_length);
         Self {
             leptos_options,
             entities_service,

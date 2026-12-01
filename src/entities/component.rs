@@ -5,13 +5,17 @@ fn Doctors() -> impl IntoView {
     view! {
         <div class="flex flex-col px-4 py-2 gap-4 max-w-96 mx-auto border border-slate-500 bg-white rounded-lg shadow">
             <Await future=get_all_doctors() let:data>
-                {data
-                    .clone()
-                    .unwrap()
-                    .iter()
-                    .take(20)
-                    .map(|doctor| view! { <p>{doctor.name.clone()}</p> })
-                    .collect_view()}
+                {match data.clone() {
+                    Ok(doctors) => {
+                        doctors
+                            .into_iter()
+                            .take(20)
+                            .map(|doctor| view! { <p>{doctor.name}</p> })
+                            .collect_view()
+                            .into_any()
+                    }
+                    Err(e) => view! { <p>{format!("Error: {e}")}</p> }.into_any(),
+                }}
             </Await>
         </div>
     }
@@ -22,13 +26,17 @@ fn Materials() -> impl IntoView {
     view! {
         <div class="flex flex-col px-4 py-2 gap-4  max-w-96 mx-auto border border-slate-500 bg-white rounded-lg shadow">
             <Await future=get_all_materials() let:data>
-                {data
-                    .clone()
-                    .unwrap()
-                    .iter()
-                    .take(20)
-                    .map(|material| view! { <p>{material.name.clone()}</p> })
-                    .collect_view()}
+                {match data.clone() {
+                    Ok(materials) => {
+                        materials
+                            .into_iter()
+                            .take(20)
+                            .map(|material| view! { <p>{material.name}</p> })
+                            .collect_view()
+                            .into_any()
+                    }
+                    Err(e) => view! { <p>{format!("Error: {e}")}</p> }.into_any(),
+                }}
             </Await>
         </div>
     }

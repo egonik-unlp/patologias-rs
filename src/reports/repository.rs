@@ -1,7 +1,7 @@
-use crate::core::database::schema::materials;
 use crate::core::search::search::unaccent;
-use crate::core::search::search::{contains, escape_like, starts_with};
+use crate::core::search::search::{contains, starts_with};
 use anyhow::Context;
+use chrono::NaiveTime;
 use diesel::pg::Pg;
 use diesel::{
     BoolExpressionMethods, ExpressionMethods, PgTextExpressionMethods, QueryDsl, RunQueryDsl,
@@ -9,7 +9,6 @@ use diesel::{
 };
 //TODO: This eventually goes.
 use crate::reports::dto::SearchParams;
-use crate::reports::LIMIT;
 use crate::{
     core::database::{
         connection::{interact, interact_with_connection},
@@ -47,13 +46,13 @@ impl StudyRepository {
                     suggestions!(conn, citologias, citologias::celulas_pavimentosas)
                 }
                 CitoFields::CelulasMetaplasicas => {
-                    suggestions!(conn, citologias, citologias::celulas_pavimentosas)
+                    suggestions!(conn, citologias, citologias::celulas_metaplasicas)
                 }
                 CitoFields::Leucocitos => {
-                    suggestions!(conn, citologias, citologias::celulas_pavimentosas)
+                    suggestions!(conn, citologias, citologias::leucocitos)
                 }
                 CitoFields::Hematies => {
-                    suggestions!(conn, citologias, citologias::celulas_pavimentosas)
+                    suggestions!(conn, citologias, citologias::hematies)
                 }
                 CitoFields::CelulasEndocervicales => {
                     suggestions!(conn, citologias, citologias::celulas_endocervicales)
@@ -63,7 +62,7 @@ impl StudyRepository {
                 }
                 CitoFields::Sugerencia => suggestions!(conn, citologias, citologias::sugerencia),
                 CitoFields::DiagCitologias => {
-                    suggestions!(conn, citologias, citologias::sugerencia)
+                    suggestions!(conn, citologias, citologias::diag_citologias)
                 }
             },
             ReportFieldsDto::Histopatologia(histo_fields) => match histo_fields {
@@ -75,7 +74,7 @@ impl StudyRepository {
                 HistoFields::DiagnosticoHistopatologico => suggestions!(
                     conn,
                     histopatologias,
-                    histopatologias::descripcion_macroscopica
+                    histopatologias::diagnostico_histopatologico
                 ),
             },
         })
@@ -95,14 +94,18 @@ impl StudyRepository {
         })
         .await
     }
-    pub async fn get_shallow_paginated(&self, offset: i64) -> anyhow::Result<(Vec<Study>, i64)> {
+    pub async fn get_shallow_paginated(
+        &self,
+        offset: i64,
+        limit: i64,
+    ) -> anyhow::Result<(Vec<Study>, i64)> {
         let repo = self.clone();
         interact(&repo.pool, move |conn| {
             let count: Result<i64, _> = studies::table.count().get_result(conn).map_err(Into::into);
             let page: Result<Vec<Study>, _> = studies::table
                 .order_by(studies::created_at.desc())
                 .offset(offset)
-                .limit(LIMIT)
+                .limit(limit)
                 .load(conn)
                 .map_err(Into::into);
             page.and_then(|p| count.map(|c| (p, c)))
@@ -113,13 +116,14 @@ impl StudyRepository {
     pub async fn search_page(
         &self,
         offset: i64,
+        limit: i64,
         params: SearchParams,
     ) -> anyhow::Result<(Vec<Study>, i64)> {
         let count_query = build_filter_query(&params).count();
         let values_query = build_filter_query(&params)
             .order_by(studies::created_at.desc())
             .offset(offset)
-            .limit(LIMIT);
+            .limit(limit);
         interact(&self.pool, |conn| {
             let count: Result<i64, _> = count_query.get_result(conn);
             let values: Result<Vec<Study>, _> = values_query.get_results(conn);
@@ -148,24 +152,31 @@ fn build_filter_query(params: &SearchParams) -> studies::BoxedQuery<'static, Pg>
         query = query.filter(unaccent(studies::paciente).ilike(unaccent(contains(paciente))))
     }
 
+    // `fecha` is the study date; `created_at` is only when the row was inserted.
     if let Some(date_from) = &params.desde {
-        query = query.filter(studies::created_at.ge(date_from.and_hms_opt(0, 0, 0).unwrap()));
+        query = query.filter(studies::fecha.ge(date_from.and_time(NaiveTime::MIN)));
     }
 
     if let Some(date_to) = &params.hasta {
-        query = query.filter(studies::created_at.le(date_to.and_hms_opt(23, 59, 59).unwrap()));
+        // Before the start of the next day, so the whole `hasta` day is included.
+        if let Some(next_day) = date_to.succ_opt() {
+            query = query.filter(studies::fecha.lt(next_day.and_time(NaiveTime::MIN)));
+        }
     }
     if let Some(texto) = &params.texto {
+        // Children point to their study through `study_id`; their own `id` is unrelated.
+        // Case- and accent-insensitive on both sides, like the `paciente` filter.
         let pattern = contains(texto);
-        let cito_ids = citologias::table.select(citologias::id).filter(
+        let cito_ids = citologias::table.select(citologias::study_id).filter(
             unaccent(citologias::compatible_con)
-                .like(pattern.clone())
-                .or(citologias::diag_citologias.like(unaccent(pattern.clone()))),
+                .ilike(unaccent(pattern.clone()))
+                .or(unaccent(citologias::diag_citologias).ilike(unaccent(pattern.clone()))),
         );
-        let histo_ids = histopatologias::table.select(histopatologias::id).filter(
+        let histo_ids = histopatologias::table.select(histopatologias::study_id).filter(
             unaccent(histopatologias::descripcion_macroscopica)
-                .like(unaccent(pattern.clone()))
-                .or(histopatologias::diagnostico_histopatologico.like(unaccent(pattern.clone()))),
+                .ilike(unaccent(pattern.clone()))
+                .or(unaccent(histopatologias::diagnostico_histopatologico)
+                    .ilike(unaccent(pattern.clone()))),
         );
         query = query.filter(
             studies::id
@@ -184,7 +195,7 @@ fn build_filter_query(params: &SearchParams) -> studies::BoxedQuery<'static, Pg>
     }
 
     if let Some(doctor) = &params.doctor {
-        query = query.filter(studies::material_id.eq(doctor.clone()))
+        query = query.filter(studies::doctor_id.eq(doctor.clone()))
     }
 
     query

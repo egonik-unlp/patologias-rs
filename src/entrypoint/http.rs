@@ -26,7 +26,6 @@ impl Application {
         let routes = generate_route_list(App);
 
         let config = Config::from_env();
-        println!("{:#?}", config.clone());
         let connection = get_connection_pool(config.database_url.clone());
         running_migration(&connection);
         let state = AppState::new(connection, leptos_options, config);

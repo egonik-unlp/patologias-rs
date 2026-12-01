@@ -74,33 +74,32 @@ fn get_buttons() -> Vec<HomePageLinkParams<AnyView>> {
 pub fn SideBar() -> impl IntoView {
     let user_resource: Resource<Result<Option<UserDto>, ServerFnError>> = expect_context();
     view! {
-            <aside class="flex flex-col md:sticky md:top-0 md:h-dvh py-10 gap-1 px-6 bg-white border-b md:border-r md:border-b-0 border-slate-200">
-                <div class="flex items-center gap-2 mb-6 text-lg font-semibold">
-                    <BrandMark class="size-8" />
-                    "Patologías"
-                </div>
-                // Already loaded: HomePageLayout only renders this once the user is known.
-                {move || match user_resource.get() {
-                    Some(Ok(Some(user))) => {
-                        get_buttons()
-                            .into_iter()
-                            .filter(|button| {
-                                user.role == RoleDto::Admin
-                                    || button.role_required.eq(&user.role)
-                            })
-                            .map(|params| view! { <HomePageLink params /> })
-                            .collect_view()
-                            .into_any()
-                    }
-                    _ => view! {}.into_any(),
-                }}
+        <aside class="flex flex-col md:sticky md:top-0 md:h-dvh py-10 gap-1 px-6 bg-white border-b md:border-r md:border-b-0 border-slate-200">
+            <div class="flex items-center gap-2 mb-6 text-lg font-semibold">
+                <BrandMark class="size-8" />
+                "Patologías"
+            </div>
+            // Already loaded: HomePageLayout only renders this once the user is known.
+            {move || match user_resource.get() {
+                Some(Ok(Some(user))) => {
+                    get_buttons()
+                        .into_iter()
+                        .filter(|button| {
+                            user.role == RoleDto::Admin || button.role_required.eq(&user.role)
+                        })
+                        .map(|params| view! { <HomePageLink params /> })
+                        .collect_view()
+                        .into_any()
+                }
+                _ => view! {}.into_any(),
+            }}
 
-                <div class="flex-1"></div>
-                <div class="py-4 border-t border-slate-200">
+            <div class="flex-1"></div>
+            <div class="py-4 border-t border-slate-200">
 
-                    <CurrentUser />
+                <CurrentUser />
 
-        </div>
-                </aside>
+            </div>
+        </aside>
     }
 }

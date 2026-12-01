@@ -87,11 +87,13 @@ macro_rules! impl_repository {
                 conn: &mut diesel::prelude::PgConnection,
             ) -> anyhow::Result<()> {
                 use diesel::prelude::*;
-                diesel::delete($table::table.find(id))
+                let deleted = diesel::delete($table::table.find(id))
                     .execute(conn)
-                    .map(|_| ())
-                    .inspect_err(|err| ::leptos::logging::log!("Error {}",err))
-                    .map_err(Into::into)
+                    .inspect_err(|err| ::leptos::logging::log!("Error {}",err))?;
+                if deleted == 0 {
+                    anyhow::bail!("{} {:?} not found", stringify!($table), id);
+                }
+                Ok(())
             }
         }
     }

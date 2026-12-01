@@ -5,12 +5,12 @@ use leptos::prelude::*;
 pub trait Suggestions {
     fn get_suggestions(
         &self,
-    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + 'static;
+    ) -> impl Future<Output = Result<Vec<String>, ServerFnError>> + Send + use<Self>;
 }
 
 #[component]
 pub fn SuggestInput(
-    field: impl Suggestions,
+    field: impl Suggestions + 'static,
     #[prop(into)] id: String,
     /// Current value (e.g. from the URL query). The form reads the edited
     /// value through `name` on submit.
@@ -19,7 +19,9 @@ pub fn SuggestInput(
     value: impl Fn() -> String + Send + Sync + 'static,
 ) -> impl IntoView {
     let list_id = format!("{id}-options");
-    let suggestions = OnceResource::new(field.get_suggestions());
+    // Loaded in the browser only: suggestions are just a typing aid, and a Suspense here
+    // ended up nested inside the form's Suspense, which broke hydration.
+    let suggestions = LocalResource::new(move || field.get_suggestions());
 
     view! {
         <input
@@ -32,16 +34,15 @@ pub fn SuggestInput(
             value=value
         />
         <datalist id=list_id>
-            <Suspense fallback=|| ()>
-                {move || Suspend::new(async move {
-                    suggestions
-                        .await
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|v| view! { <option value=v /> })
-                        .collect_view()
-                })}
-            </Suspense>
+            {move || {
+                suggestions
+                    .get()
+                    .and_then(Result::ok)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|v| view! { <option value=v /> })
+                    .collect_view()
+            }}
         </datalist>
     }
 }

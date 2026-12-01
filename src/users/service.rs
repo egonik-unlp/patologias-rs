@@ -7,7 +7,7 @@ use crate::{
     },
 };
 
-use anyhow::{bail, Context};
+use anyhow::Context;
 use argon2::{
     password_hash::{phc::PasswordHash, PasswordHasher, PasswordVerifier},
     Argon2,
@@ -103,17 +103,17 @@ impl UserService {
     }
 
     pub async fn logout_user(&self, token: &str) -> anyhow::Result<()> {
+        // No session (already expired or deleted) means already logged out.
         match self.sessions.get_session_by_token(token).await? {
             Some(session) => self.sessions.delete(session.id).await,
-            None => bail!("No valid session for user:{}", token),
+            None => Ok(()),
         }
     }
     pub async fn get_all(&self) -> anyhow::Result<Vec<UserDto>> {
         self.users
             .read_all()
             .await
-            .map(|res| res.into_iter().map(UserDto::from).collect())
-    }
+            .map(|res| res.into_iter().map(UserDto::from).collect())        }
     // #[server]
     // pub async fn get_current_user() -> Result<Option<UserDto>, ServerFnError> {
     //     use crate::entrypoint::application_state::AppState;

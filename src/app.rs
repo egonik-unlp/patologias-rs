@@ -18,10 +18,7 @@ use crate::{
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
 use leptos_router::path;
-use leptos_router::{
-    components::{Route, Router, Routes},
-    StaticSegment,
-};
+use leptos_router::components::{Outlet, ParentRoute, Route, Router, Routes};
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
@@ -68,7 +65,21 @@ pub fn App() -> impl IntoView {
         // sets the document title
         <Title text="Patologias" />
         <Router>
-            <HomePageLayout />
+            // Routes must be reachable without waiting for data: the server lists them at
+            // startup (generate_route_list). The login gate lives in HomePageLayout, which
+            // renders the matched child route through <Outlet/>.
+            <Routes fallback=|| view! { <NotFound /> }>
+                <ParentRoute path=path!("") view=HomePageLayout>
+                    <Route path=path!("") view=Home />
+                    <Route path=path!("/reports") view=Reports />
+                    <Route path=path!("/reports/:id") view=Report />
+                    <Route path=path!("/reports/:id/edit") view=UpdateReport />
+                    <Route path=path!("/create_report") view=CreateReport />
+                    <Route path=path!("/entities") view=Entities />
+                    <Route path=path!("/create_user") view=CreateUser />
+                    <Route path=path!("/users") view=UserList />
+                </ParentRoute>
+            </Routes>
         </Router>
     }
 }
@@ -110,16 +121,7 @@ fn HomePageLayout() -> impl IntoView {
                 <div class="grid grid-cols-1 md:grid-cols-[20rem_1fr] gap-6 min-h-dvh">
                     <SideBar />
                     <main class="mt-10">
-                        <Routes fallback=|| view! { <NotFound /> }>
-                            <Route path=StaticSegment("") view=Home />
-                            <Route path=path!("/reports") view=Reports />
-                            <Route path=path!("/reports/:id") view=Report />
-                            <Route path=path!("/reports/:id/edit") view=UpdateReport />
-                            <Route path=path!("/create_report") view=CreateReport />
-                            <Route path=path!("/entities") view=Entities />
-                            <Route path=path!("/create_user") view=CreateUser />
-                            <Route path=path!("/users") view=UserList />
-                        </Routes>
+                        <Outlet />
                     </main>
                 </div>
             </Show>

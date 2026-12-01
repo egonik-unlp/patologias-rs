@@ -149,6 +149,8 @@ impl FromStr for StudyTypeDto {
 pub struct PaginatedResponseDto {
     pub reports: Vec<StudyDto>,
     pub offset: i64,
+    /// Page size used by the server, so the client can count pages.
+    pub limit: i64,
     pub total: i64,
 }
 
@@ -156,12 +158,14 @@ impl PaginatedResponseDto {
     pub fn new(
         reports: impl IntoIterator<Item = impl Into<StudyDto>>,
         offset: i64,
+        limit: i64,
         total: i64,
     ) -> Self {
         let reports = reports.into_iter().map(Into::into).collect();
         PaginatedResponseDto {
             reports,
             offset,
+            limit,
             total,
         }
     }

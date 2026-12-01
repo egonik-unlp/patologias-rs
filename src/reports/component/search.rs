@@ -18,7 +18,7 @@ pub fn QuickSearch(#[prop(into)] current: Signal<Option<String>>) -> impl IntoVi
             />
             <button type="submit">"Buscar"</button>
             <Show when=move || current.get().is_some()>
-                <A href=format!("/reports/?q={}", text())>"Limpiar"</A>
+                <A href="/reports">"Limpiar"</A>
             </Show>
         </Form>
     }

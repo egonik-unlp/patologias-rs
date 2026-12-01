@@ -7,8 +7,8 @@ pub fn TopBar() -> impl IntoView {
     let params = use_query_map();
     let params = Memo::new(move |_| SearchParams::from_query(&params.read()));
     view! {
-        <div class = "flex border mx-auto border-slate-600">
-            <QuickSearch current= Signal::derive(move || params.get().q)/>
+        <div class="flex border mx-auto border-slate-600">
+            <QuickSearch current=Signal::derive(move || params.get().q) />
         </div>
     }
 }

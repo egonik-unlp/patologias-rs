@@ -78,14 +78,12 @@ fn ReportView(report: FullStudyDto) -> impl IntoView {
                                             <span>"Delete"</span>
                                             <IconTrash />
                                         </button>
-                                        <a href=format!("/reports/{}/edit", report.parent.id)>
-                                            <button
-                                                on:click=move |_| delete_requested.set(true)
-                                                class=" flex gap-0.5 rounded-3xl max-w-60 bg-hema-700 hover:bg-hema-800 active:bg-hema-900 active:scale-95 transition text-white  py-2 px-4  "
-                                            >
-                                                <span>"Edit"</span>
-                                                <IconEdit />
-                                            </button>
+                                        <a
+                                            href=format!("/reports/{}/edit", report.parent.id)
+                                            class=" flex gap-0.5 rounded-3xl max-w-60 bg-hema-700 hover:bg-hema-800 active:bg-hema-900 active:scale-95 transition text-white  py-2 px-4  "
+                                        >
+                                            <span>"Edit"</span>
+                                            <IconEdit />
                                         </a>
                                     </div>
                                 }
@@ -116,7 +114,7 @@ fn ReportView(report: FullStudyDto) -> impl IntoView {
                     }
                 }
             >
-                <div>"Borradooooo"</div>
+                <div>"Borrado"</div>
             </Show>
         </div>
     }
@@ -138,7 +136,7 @@ fn ShowParent(parent: StudyDto) -> impl IntoView {
 
         <div>"Fecha": {format!("{}", fecha)}</div>
 
-        <div>"Parciente": {paciente}</div>
+        <div>"Paciente": {paciente}</div>
         <div>"Doctor Id": {doctor_id}</div>
         <div>"Material id": {material_id}</div>
         <div class="flex items-center gap-1.5">
@@ -191,12 +189,16 @@ fn CitoInforme(citologia: CitologiaDto) -> impl IntoView {
         leucocitos,
         hematies,
         celulas_endocervicales,
-        ..
+        compatible_con,
+        sugerencia,
+        diag_citologias,
     } = citologia;
 
     view! {
         {simple_report_html!(
-            straight: microflora, celulas_pavimentosas, celulas_metaplasicas, leucocitos, hematies; formatted: celulas_endocervicales
+            straight: microflora, celulas_pavimentosas, celulas_metaplasicas, leucocitos, hematies,
+                celulas_endocervicales, compatible_con, sugerencia, diag_citologias;
+            formatted:
         )}
     }
 }
@@ -210,7 +212,7 @@ fn HistoInforme(histopatologia: HistopatologiaDto) -> impl IntoView {
 
     view! {
         {simple_report_html!(
-            straight: descripcion_macroscopica; formatted: diagnostico_histopatologico
+            straight: descripcion_macroscopica, diagnostico_histopatologico; formatted:
         )}
     }
 }
